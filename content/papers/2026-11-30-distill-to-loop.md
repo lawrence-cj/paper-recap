@@ -8,7 +8,7 @@ read_date: "2026-11-30"
 read_at: "2026-11-30T13:17:45+08:00"
 status: "已读"
 tags: ["Diffusion Models", "Knowledge Distillation", "Inference Acceleration"]
-search_terms: ["Dooop", "looped DiT", "SD3-medium", "可调深度", "stop-gradient", "loop guidance"]
+search_terms: ["Dooop", "looped DiT", "SD3-medium", "可调深度", "stop-gradient", "loop guidance", "MeanFlow", "两轮循环训练", "JVP"]
 one_liner: "Dooop 把 SD3 的中间 20 层换成 5 个反复使用的 blocks，让每轮输出修正一部分教师预测误差；推理时这 5 个 blocks 跑两轮，就能以约 58% 的计算量达到接近教师的四项平均成绩。"
 ---
 
@@ -72,6 +72,27 @@ $1/K$ 控制隐藏状态的更新幅度，训练目标里的 $a_k$ 到这里就�
 ## 我的判断
 
 我看重的是同一套小模型可以按预算选深度。SD3 的结果支持在保留 28 个采样步时选 2 轮。对“渐进监督本身值多少”和“有限算力分给内层还是外层”这两个问题，我会保留判断。
+
+### 我的构想：用两轮共享 DiT 学一个 MeanFlow 区间（待验证）
+
+从普通预训练 DiT 初始化，让中间一组 blocks 共享权重，直接用 MeanFlow 目标训练，无需预训练的 MeanFlow 教师。对每个样本固定整步的起点 $t$ 和终点 $r$，在中间取 $t>m>r$。我想让第一轮走到 $m$，第二轮带着预测的 latent 和第一轮的隐藏状态继续走到 $r$。以下是训练设想，尚未做实验。
+
+**第一轮，监督第一段。** 用真实样本 $x$ 和噪声 $\epsilon$ 组成 $x_t=(1-t)x+t\epsilon$，已知这条训练插值的速度 $v=\epsilon-x$。第一轮从 $x_t$ 预测 $t\to m$ 的平均速度 $u_1$，由此得到第二轮的输入 $\hat x_m=x_t-(t-m)u_1$。
+
+$$
+L_1=\operatorname{MSE}\bigl(u_1,\operatorname{sg}[v-(t-m)D_tu_1]\bigr).
+$$
+
+**第二轮，走完第二段，用全程监督。** 同一组 blocks 读入 $\hat x_m$ 和第一轮的隐藏状态，预测 $m\to r$ 的平均速度 $u_2$。把两段位移加起来，再除以总时长，就得到全程平均速度 $\bar u$。
+
+$$
+\bar u=\frac{(t-m)u_1+(m-r)u_2}{t-r},\qquad
+L_2=\operatorname{MSE}\bigl(\bar u,\operatorname{sg}[v-(t-r)D_t\bar u]\bigr).
+$$
+
+第一版取 $L=L_1+L_2$。$L_2$ 在原始输入 $x_t$ 上监督两轮合成的位移，因此无需为预测出来的 $\hat x_m$ 单独找速度标签。求方向导数 $D_t$ 时固定 $m,r$，让 $t$ 变化、$x_t$ 沿 $v$ 变化；计算 $D_t\bar u$ 时要经过两轮间传递的 latent 和隐藏状态。构造好右侧目标后，再用 $\operatorname{sg}$ 停止目标端的反向传播。[MeanFlow 原始训练目标](https://arxiv.org/html/2505.13447v1#S4.SS1)
+
+**要验证的问题。** 相关的 LoopDiT 实验已用 MeanFlow 直接训练过共享 blocks。我想比较的是，在相同推理计算量下，两轮都看同一对 $(t,r)$、只传隐藏状态、最后预测一次全程平均速度，与上面显式经过 $\hat x_m$ 的方案，哪一种生成质量更好？[LoopDiT 实验记录](https://wenhaochai.com/exps/loopdit.html)
 
 ## 下次只看这些
 
