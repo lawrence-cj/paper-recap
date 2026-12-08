@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" font-family="-apple-system,PingFang SC,Noto Sans CJK SC,Helvetica,Arial,sans-serif">
+<defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#6f706a"/></marker><marker id="r" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#c54b30"/></marker></defs>
+<rect width="760" height="400" fill="#f4f1e8"/>
+<text x="24" y="32" font-size="15" font-weight="700" fill="#1d201d">残差流是一条加法总线；abliteration 把「拒答方向」从所有写入者的输出里投影掉</text>
+<text x="24" y="52" font-size="12" fill="#6f706a">示意图（本站自绘；方法细节转述自 Arditi et al. 2024，待核对原文）</text>
+<line x1="40" y1="150" x2="720" y2="150" stroke="#1d201d" stroke-width="5" marker-end="url(#a)"/>
+<text x="40" y="136" font-size="13" fill="#1d201d" font-weight="700">残差流 x（每层：x_l = x_{l-1} + attn_out + mlp_out）</text>
+<g font-size="12" fill="#1d201d">
+<rect x="150" y="205" width="120" height="44" rx="6" fill="#fff" stroke="#6f706a"/><text x="210" y="224" text-anchor="middle">注意力输出投影</text><text x="210" y="240" text-anchor="middle">W_O</text>
+<rect x="340" y="205" width="120" height="44" rx="6" fill="#fff" stroke="#6f706a"/><text x="400" y="224" text-anchor="middle">MLP 输出矩阵</text><text x="400" y="240" text-anchor="middle">W_down</text>
+<rect x="40" y="205" width="80" height="44" rx="6" fill="#fff" stroke="#6f706a"/><text x="80" y="224" text-anchor="middle">词嵌入</text><text x="80" y="240" text-anchor="middle">E</text>
+</g>
+<line x1="80" y1="205" x2="80" y2="155" stroke="#6f706a" stroke-width="2" marker-end="url(#a)"/>
+<line x1="210" y1="205" x2="210" y2="155" stroke="#6f706a" stroke-width="2" marker-end="url(#a)"/>
+<line x1="400" y1="205" x2="400" y2="155" stroke="#6f706a" stroke-width="2" marker-end="url(#a)"/>
+<text x="490" y="224" font-size="12" fill="#6f706a">三类矩阵都「往总线上写」，</text><text x="490" y="242" font-size="12" fill="#6f706a">读取总线的矩阵不用动</text>
+<rect x="40" y="290" width="680" height="88" rx="8" fill="#fff" stroke="#c54b30"/>
+<text x="56" y="314" font-size="13" font-weight="700" fill="#c54b30">两种等价做法（投影是线性的：和的投影 = 投影的和）</text>
+<text x="56" y="338" font-size="12" fill="#1d201d">① 推理时：x' = x − r(rᵀx)，每层、每个 token 位置都做</text>
+<text x="56" y="358" font-size="12" fill="#1d201d">② 改权重：对每个写入矩阵 W' = (I − rrᵀ)W，之后正常推理；r（单位向量）= 归一化(μ有害 − μ无害)</text>
+<text x="500" y="82" font-size="12" fill="#c54b30">拒答方向 r 的分量被抹掉</text>
+<line x1="560" y1="90" x2="560" y2="142" stroke="#c54b30" stroke-width="2" stroke-dasharray="4 3" marker-end="url(#r)"/>
+</svg>
